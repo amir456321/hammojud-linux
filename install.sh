@@ -4,7 +4,7 @@ set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
 base="${HAMMOJUD_HOME:-/opt/hammojud}"
 archive="$src/hammojud-source.tar.gz"
-expected="ef5f4096ae65d45446a69971554908f7dfe9382f1e933dae17f0a712e251cfb4"
+expected="cb97d8822bf97ab849a186096157c08b9237794f13c31f1c4df7b62ae5226572"
 [[ "$(sha256sum "$archive" | cut -d ' ' -f 1)" == "$expected" ]] || { echo 'Checksum mismatch'; exit 1; }
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
   . /etc/os-release
