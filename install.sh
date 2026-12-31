@@ -4,7 +4,7 @@ set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
 base="${HAMMOJUD_HOME:-/opt/hammojud}"
 archive="$src/hammojud-source.tar.gz"
-expected="6e5ebe060f72f3828cda1efe4cb3df51063dd573083408d594569af1153a4e04"
+expected="c57156c7357f7213a900a1cab9bd98f9c42e8514bfd724042085f46558fcb494"
 [[ "$(sha256sum "$archive" | cut -d ' ' -f 1)" == "$expected" ]] || { echo 'Checksum mismatch'; exit 1; }
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
   . /etc/os-release
@@ -41,7 +41,12 @@ if [[ ! -f "$base/.env" ]]; then
   docker pull node:22-bookworm-slim
   # All generated values stay on this server.
   values=$(docker run --rm node:22-bookworm-slim node -e 'const c=require("crypto"),p=c.randomBytes(24).toString("base64url"),s=c.randomBytes(16).toString("hex");console.log(JSON.stringify({p,hash:s+":"+c.scryptSync(p,s,64).toString("hex"),session:c.randomBytes(32).toString("hex"),store:c.randomBytes(32).toString("base64")}))')
-  printf 'DOMAIN=%s\nAPP_ORIGIN=https://%s\nWEBZI_HOST=\nALLOW_LIVE_WRITES=0\n' "$domain" "$domain" > "$base/.env"
+  webzi=""
+  if [[ -r /dev/tty ]]; then
+    read -r -p 'Webzi API hostname (blank to configure later): ' webzi </dev/tty || true
+  fi
+  [[ -z "$webzi" || "$webzi" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}$ ]] || { echo 'Invalid Webzi hostname'; exit 1; }
+  printf 'DOMAIN=%s\nAPP_ORIGIN=https://%s\nWEBZI_HOST=%s\nALLOW_LIVE_WRITES=0\n' "$domain" "$domain" "$webzi" > "$base/.env"
   printf '%s' "$values" | docker run --rm -i node:22-bookworm-slim node -e 'let x="";process.stdin.on("data",v=>x+=v);process.stdin.on("end",()=>{const a=JSON.parse(x);process.stdout.write(["PASSWORD_HASH="+a.hash,"SESSION_KEY="+a.session,"STORE_KEY="+a.store].join("\n"))})' >> "$base/.env"
   printf '\n' >> "$base/.env"
   printf '%s' "$values" | docker run --rm -i node:22-bookworm-slim node -e 'let x="";process.stdin.on("data",v=>x+=v);process.stdin.on("end",()=>process.stdout.write(JSON.parse(x).p+"\n"))' > "$base/owner-password"
