@@ -36,7 +36,10 @@ umask 077
 install -d -m 0700 "$base" "$base/releases"
 if [[ ! -f "$base/.env" ]]; then
   domain="${1:-}"
-  if [[ -z "$domain" ]]; then read -r -p 'Public domain: ' domain; fi
+  if [[ -z "$domain" ]]; then
+    [[ -r /dev/tty ]] || { echo 'A terminal is required to enter the domain.' >&2; exit 1; }
+    read -r -p 'دامنه عمومی سامانه (بدون https): ' domain </dev/tty
+  fi
   [[ "$domain" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}$ ]] || { echo 'Invalid domain'; exit 1; }
   docker pull node:22-bookworm-slim
   # All generated values stay on this server.

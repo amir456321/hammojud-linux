@@ -4,10 +4,10 @@
 
 ## نصب
 
-روی Ubuntu یا Debian دارای systemd با دسترسی root و اینترنت اجرا کنید. دامنه باید به IP سرور اشاره کند و پورت‌های ورودی ۸۰ و ۴۴۳ آزاد باشند. دستور زیر پیش‌نیازهای دریافت را نصب می‌کند و سپس نصب‌کننده را اجرا می‌کند. دامنه نمونه را با دامنه خود جایگزین کنید.
+روی Ubuntu یا Debian دارای systemd با دسترسی root و اینترنت اجرا کنید. دامنه باید به IP سرور اشاره کند و پورت‌های ورودی ۸۰ و ۴۴۳ آزاد باشند. دستور زیر پیش‌نیازهای دریافت را نصب می‌کند و سپس نصب‌کننده را اجرا می‌کند. دامنه در زمان نصب از شما پرسیده می‌شود.
 
 ```bash
-sudo bash -c 'set -e; apt-get update; apt-get install -y ca-certificates curl; d=$(mktemp -d); cd "$d"; curl -fsSLO https://raw.githubusercontent.com/amir456321/hammojud-linux/main/install.sh; curl -fsSLO https://raw.githubusercontent.com/amir456321/hammojud-linux/main/hammojud-source.tar.gz; bash install.sh inventory.example.com'
+sudo bash -c 'set -e; apt-get update; apt-get install -y ca-certificates curl; d=$(mktemp -d); cd "$d"; curl -fsSLO https://raw.githubusercontent.com/amir456321/hammojud-linux/main/install.sh; curl -fsSLO https://raw.githubusercontent.com/amir456321/hammojud-linux/main/hammojud-source.tar.gz; bash install.sh'
 ```
 
 نصب‌کننده در صورت نیاز Docker و Compose را نصب می‌کند. در صورت وجود بسته‌های ناسازگار متوقف می‌شود تا نصب موجود را حذف نکند. Caddy گواهی HTTPS را دریافت و تمدید می‌کند. دریافت گواهی به دسترسی عمومی دامنه وابسته است. دستور بالا کد مخزن را با دسترسی root اجرا می‌کند. پیش از اجرا کد و checksum نصب‌کننده را بررسی کنید.
