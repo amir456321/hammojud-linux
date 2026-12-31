@@ -4,7 +4,7 @@ set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
 base="${HAMMOJUD_HOME:-/opt/hammojud}"
 archive="$src/hammojud-source.tar.gz"
-expected="c7de8a50ff2ac1586067e04611a75dacf533a6d152fbee18ab404c628c87889d"
+expected="ef5f4096ae65d45446a69971554908f7dfe9382f1e933dae17f0a712e251cfb4"
 [[ "$(sha256sum "$archive" | cut -d ' ' -f 1)" == "$expected" ]] || { echo 'Checksum mismatch'; exit 1; }
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
   . /etc/os-release
@@ -41,6 +41,28 @@ if [[ ! -f "$base/.env" ]]; then
     read -r -p 'دامنه عمومی سامانه (بدون https): ' domain </dev/tty
   fi
   [[ "$domain" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}$ ]] || { echo 'Invalid domain'; exit 1; }
+  read_port() {
+    local label="$1" default="$2" answer
+    [[ -r /dev/tty ]] || { printf '%s' "$default"; return; }
+    while true; do
+      read -r -p "$label [$default]: " answer </dev/tty
+      answer="${answer:-$default}"
+      if [[ "$answer" =~ ^[0-9]{1,5}$ ]] && (( 10#$answer >= 1 && 10#$answer <= 65535 )); then
+        printf '%s' "$((10#$answer))"; return
+      fi
+      echo 'پورت باید بین ۱ و ۶۵۵۳۵ باشد.' >&2
+    done
+  }
+  http_port="$(read_port 'پورت HTTP روی سرور' 80)"
+  while true; do
+    https_port="$(read_port 'پورت HTTPS روی سرور' 443)"
+    [[ "$https_port" != "$http_port" ]] && break
+    [[ -r /dev/tty ]] || { echo 'Ports must differ'; exit 1; }
+    echo 'پورت‌های HTTP و HTTPS باید متفاوت باشند.' >&2
+  done
+  public_https_port="$(read_port 'پورت HTTPS در نشانی عمومی (در صورت فوروارد ممکن است ۴۴۳ باشد)' "$https_port")"
+  authority="$domain"
+  [[ "$public_https_port" == 443 ]] || authority="$domain:$public_https_port"
   docker pull node:22-bookworm-slim
   # All generated values stay on this server.
   values=$(docker run --rm node:22-bookworm-slim node -e 'const c=require("crypto"),p=c.randomBytes(24).toString("base64url"),s=c.randomBytes(16).toString("hex");console.log(JSON.stringify({p,hash:s+":"+c.scryptSync(p,s,64).toString("hex"),session:c.randomBytes(32).toString("hex"),store:c.randomBytes(32).toString("base64")}))')
@@ -49,7 +71,7 @@ if [[ ! -f "$base/.env" ]]; then
     read -r -p 'Webzi API hostname (blank to configure later): ' webzi </dev/tty || true
   fi
   [[ -z "$webzi" || "$webzi" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}$ ]] || { echo 'Invalid Webzi hostname'; exit 1; }
-  printf 'DOMAIN=%s\nAPP_ORIGIN=https://%s\nWEBZI_HOST=%s\nALLOW_LIVE_WRITES=0\n' "$domain" "$domain" "$webzi" > "$base/.env"
+  printf 'DOMAIN=%s\nHTTP_PORT=%s\nHTTPS_PORT=%s\nPUBLIC_HTTPS_PORT=%s\nAPP_ORIGIN=https://%s\nWEBZI_HOST=%s\nALLOW_LIVE_WRITES=0\n' "$domain" "$http_port" "$https_port" "$public_https_port" "$authority" "$webzi" > "$base/.env"
   printf '%s' "$values" | docker run --rm -i node:22-bookworm-slim node -e 'let x="";process.stdin.on("data",v=>x+=v);process.stdin.on("end",()=>{const a=JSON.parse(x);process.stdout.write(["PASSWORD_HASH="+a.hash,"SESSION_KEY="+a.session,"STORE_KEY="+a.store].join("\n"))})' >> "$base/.env"
   printf '\n' >> "$base/.env"
   printf '%s' "$values" | docker run --rm -i node:22-bookworm-slim node -e 'let x="";process.stdin.on("data",v=>x+=v);process.stdin.on("end",()=>process.stdout.write(JSON.parse(x).p+"\n"))' > "$base/owner-password"
@@ -67,15 +89,15 @@ docker compose --project-name hammojud --env-file "$base/.env" up -d --build
 docker compose --project-name hammojud --env-file "$base/.env" ps
 echo "Configuration: $base/.env"
 echo "Initial owner password: $base/owner-password (root only)"
-echo 'Caddy requests and renews HTTPS automatically. DNS must point to this server; ports 80 and 443 must be reachable.'
+echo 'Caddy برای SSL به دسترسی عمومی پورت ۸۰ یا ۴۴۳ و DNS صحیح نیاز دارد. در صورت نیاز از پورت‌های عمومی به پورت انتخابی فوروارد کنید.'
 
-domain="$(sed -n 's/^DOMAIN=//p' "$base/.env")"
+origin="$(sed -n 's/^APP_ORIGIN=//p' "$base/.env")"
 if command -v curl >/dev/null; then
   for attempt in $(seq 1 30); do
-    if curl -fsS --max-time 5 "https://$domain/login" >/dev/null 2>&1; then
-      echo "HTTPS verified: https://$domain"; exit 0
+    if curl -fsS --max-time 5 "$origin/login" >/dev/null 2>&1; then
+      echo "HTTPS verified: $origin"; exit 0
     fi
     sleep 4
   done
-  echo 'HTTPS not yet verified. Check DNS, inbound ports 80/443 and docker compose logs proxy.'
+  echo 'HTTPS not yet verified. Check DNS, port forwarding and docker compose logs proxy.'
 fi
