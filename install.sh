@@ -4,7 +4,7 @@ set -euo pipefail
 src="$(cd "$(dirname "$0")" && pwd)"
 base="${HAMMOJUD_HOME:-/opt/hammojud}"
 archive="$src/hammojud-source.tar.gz"
-expected="cb97d8822bf97ab849a186096157c08b9237794f13c31f1c4df7b62ae5226572"
+expected="8d7af1116d342e6d64d62fb890cd1e7b4418e6e7de148cb27033f1887b116b74"
 [[ "$(sha256sum "$archive" | cut -d ' ' -f 1)" == "$expected" ]] || { echo 'Checksum mismatch'; exit 1; }
 if ! command -v docker >/dev/null || ! docker compose version >/dev/null 2>&1; then
   . /etc/os-release
@@ -34,6 +34,7 @@ systemctl enable --now docker
 docker info >/dev/null
 umask 077
 install -d -m 0700 "$base" "$base/releases"
+created=0
 if [[ ! -f "$base/.env" ]]; then
   domain="${1:-}"
   if [[ -z "$domain" ]]; then
@@ -76,6 +77,7 @@ if [[ ! -f "$base/.env" ]]; then
   printf '\n' >> "$base/.env"
   printf '%s' "$values" | docker run --rm -i node:22-bookworm-slim node -e 'let x="";process.stdin.on("data",v=>x+=v);process.stdin.on("end",()=>process.stdout.write(JSON.parse(x).p+"\n"))' > "$base/owner-password"
   unset values
+  created=1
 fi
 release="$base/releases/$expected"
 if [[ ! -d "$release" ]]; then
@@ -88,7 +90,19 @@ cd "$release"
 docker compose --project-name hammojud --env-file "$base/.env" up -d --build
 docker compose --project-name hammojud --env-file "$base/.env" ps
 echo "Configuration: $base/.env"
-echo "Initial owner password: $base/owner-password (root only)"
+origin="$(sed -n 's/^APP_ORIGIN=//p' "$base/.env")"
+printf '\n========== اطلاعات ورود هم‌موجود ==========\n'
+printf 'صفحه ورود: %s/login\n' "$origin"
+if [[ "$created" == 1 ]]; then
+  printf 'رمز اولیه مالک: '
+  cat "$base/owner-password"
+  echo 'رمز را در محل امن نگه دارید. پس از تغییر رمز، فایل فقط رمز اولیه را دارد.'
+else
+  echo 'نصب قبلی شناسایی شد؛ رمز فعلی تغییر نکرده است.'
+fi
+echo '=========================================='
+echo "دستور حذف با حفظ داده: sudo bash $release/scripts/uninstall.sh"
+echo "حذف کامل داده‌ها: sudo bash $release/scripts/uninstall.sh --purge" 
 echo 'Caddy برای SSL به دسترسی عمومی پورت ۸۰ یا ۴۴۳ و DNS صحیح نیاز دارد. در صورت نیاز از پورت‌های عمومی به پورت انتخابی فوروارد کنید.'
 
 origin="$(sed -n 's/^APP_ORIGIN=//p' "$base/.env")"
@@ -101,3 +115,4 @@ if command -v curl >/dev/null; then
   done
   echo 'HTTPS not yet verified. Check DNS, port forwarding and docker compose logs proxy.'
 fi
+
