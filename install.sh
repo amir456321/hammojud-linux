@@ -18,7 +18,7 @@ heading "هم‌موجود | نصب و راه‌اندازی"
 src="$(cd "$(dirname "$0")" && pwd)"
 base="${HAMMOJUD_HOME:-/opt/hammojud}"
 archive="$src/hammojud-source.tar.gz"
-expected="b5402d27dd8ba384617493e65a3da99bf1e9326ef56be7bfef48f39276b3da4e"
+expected="c52040a192e71ff2e37205f2e1d70cdcdd1cac9d179aeee473c6c882266ae520"
 heading "۱ | بررسی بسته و پیش‌نیازها"
 [[ -f "$archive" ]] || { fail "بسته منبع پیدا نشد."; exit 1; }
 [[ "$(sha256sum "$archive" | cut -d ' ' -f 1)" == "$expected" ]] || { fail "اثر انگشت بسته با نصب‌کننده مطابقت ندارد."; exit 1; }
