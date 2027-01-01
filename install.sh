@@ -18,7 +18,7 @@ heading "هم‌موجود | نصب و راه‌اندازی"
 src="$(cd "$(dirname "$0")" && pwd)"
 base="${HAMMOJUD_HOME:-/opt/hammojud}"
 archive="$src/hammojud-source.tar.gz"
-expected="3cad3b1fe4c02a69263111bc9f2a5bc756de6e6087d335cab6b79df63430cacf"
+expected="b7ddcd7d51e0ae85be832d6df3130367edeb535b762b24a1f696a78492a5d496"
 heading "۱ | بررسی بسته و پیش‌نیازها"
 [[ -f "$archive" ]] || { fail "بسته منبع پیدا نشد."; exit 1; }
 [[ "$(sha256sum "$archive" | cut -d ' ' -f 1)" == "$expected" ]] || { fail "اثر انگشت بسته با نصب‌کننده مطابقت ندارد."; exit 1; }
@@ -88,12 +88,7 @@ if [[ ! -f "$base/.env" ]]; then
   docker pull node:22-bookworm-slim
   # All generated values stay on this server.
   values=$(docker run --rm node:22-bookworm-slim node -e 'const c=require("crypto"),p=c.randomBytes(24).toString("base64url"),s=c.randomBytes(16).toString("hex");console.log(JSON.stringify({p,hash:s+":"+c.scryptSync(p,s,64).toString("hex"),session:c.randomBytes(32).toString("hex"),store:c.randomBytes(32).toString("base64")}))')
-  webzi=""
-  if [[ -r /dev/tty ]]; then
-    read -r -p 'Webzi API hostname (blank to configure later): ' webzi </dev/tty || true
-  fi
-  [[ -z "$webzi" || "$webzi" =~ ^[a-zA-Z0-9][a-zA-Z0-9.-]*\.[a-zA-Z]{2,}$ ]] || { fail 'نام میزبان وبزی معتبر نیست.'; exit 1; }
-  printf 'DOMAIN=%s\nHTTP_PORT=%s\nHTTPS_PORT=%s\nPUBLIC_HTTPS_PORT=%s\nAPP_ORIGIN=https://%s\nWEBZI_HOST=%s\nALLOW_LIVE_WRITES=0\n' "$domain" "$http_port" "$https_port" "$public_https_port" "$authority" "$webzi" > "$base/.env"
+  printf 'DOMAIN=%s\nHTTP_PORT=%s\nHTTPS_PORT=%s\nPUBLIC_HTTPS_PORT=%s\nAPP_ORIGIN=https://%s\nALLOW_LIVE_WRITES=0\n' "$domain" "$http_port" "$https_port" "$public_https_port" "$authority" > "$base/.env"
   printf '%s' "$values" | docker run --rm -i node:22-bookworm-slim node -e 'let x="";process.stdin.on("data",v=>x+=v);process.stdin.on("end",()=>{const a=JSON.parse(x);process.stdout.write(["PASSWORD_HASH="+a.hash,"SESSION_KEY="+a.session,"STORE_KEY="+a.store].join("\n"))})' >> "$base/.env"
   printf '\n' >> "$base/.env"
   printf '%s' "$values" | docker run --rm -i node:22-bookworm-slim node -e 'let x="";process.stdin.on("data",v=>x+=v);process.stdin.on("end",()=>process.stdout.write(JSON.parse(x).p+"\n"))' > "$base/owner-password"
